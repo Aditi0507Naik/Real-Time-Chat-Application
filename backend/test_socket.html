@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Chat Bot Application</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body>
+    <h2>Chat Tester</h2>
+
+    <div>
+        <label>Your Token:</label><br>
+        <input id="token" type="text" placeholder="Bearer token" style="width:600px"/>
+        <button onclick="connect()">Connect</button>
+        <span id="status" style="color:red"> Disconnected</span>
+    </div>
+
+    <br>
+    <div>
+        <label>Receiver ID (Receiver's user UUID):</label><br>
+        <input id="receiver" type="text" placeholder="UUID" style="width:400px"/>
+    </div>
+
+    <br>
+    <div>
+        <input id="msg" type="text" placeholder="Type Message..." style="width:400px"/>
+        <button onclick="sendMessage()">Send</button>
+        <button onclick="startTyping()">Typing Start</button>
+        <button onclick="stopTyping()">Typing Stop</button>
+    </div>
+
+    <br>
+    <h3>Messages:</h3>
+    <div id="messages" style="border:1px solid #ccc; padding:10px; height:300px; overflow-y:scroll; background:#f9f9f9"></div>
+
+    <script>
+        let socket = null;
+
+        function log(text, color = "black") {
+            const div = document.getElementById("messages");
+            div.innerHTML += `<p style="color:${color}; margin:4px 0">${text}</p>`;
+            div.scrollTop = div.scrollHeight;
+        }
+
+        function connect() {
+            const token = document.getElementById("token").value.trim();
+            if (socket) socket.disconnect();
+
+            socket = io("http://localhost:8000", {
+                auth: { token: token }
+            });
+
+            socket.on("connect", () => {
+                document.getElementById("status").textContent = " Connected";
+                document.getElementById("status").style.color = "green";
+                log("Connected to server!", "green");
+            });
+
+            socket.on("disconnect", () => {
+                document.getElementById("status").textContent = " Disconnected";
+                document.getElementById("status").style.color = "red";
+                log("Disconnected", "red");
+            });
+
+            socket.on("new_message", (data) => {
+                log(`New message from ${data.sender_id}: ${data.content}`, "blue");
+            });
+
+            socket.on("message_sent", (data) => {
+                log(`Message sent: ${data.content}`, "gray");
+            });
+
+            socket.on("user_typing", (data) => {
+                log(`${data.sender_id} is typing...`, "orange");
+            });
+
+            socket.on("user_stop_typing", (data) => {
+                log(`${data.sender_id} stopped typing`, "orange");
+            });
+
+            socket.on("messages_read", (data) => {
+                log(`Messages read by ${data.by}`, "purple");
+            });
+        }
+
+        function sendMessage() {
+            const receiver = document.getElementById("receiver").value.trim();
+            const content = document.getElementById("msg").value.trim();
+            if (!socket || !receiver || !content) return;
+            socket.emit("send_message", { receiver_id: receiver, content: content });
+            document.getElementById("msg").value = "";
+        }
+
+        function startTyping() {
+            const receiver = document.getElementById("receiver").value.trim();
+            if (!socket || !receiver) return;
+            socket.emit("typing", { receiver_id: receiver });
+        }
+
+        function stopTyping() {
+            const receiver = document.getElementById("receiver").value.trim();
+            if (!socket || !receiver) return;
+            socket.emit("stop_typing", { receiver_id: receiver });
+        }
+    </script>
+</body>
+</html>
